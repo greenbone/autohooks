@@ -83,16 +83,26 @@ def get_git_hook_directory_path(git_dir_path: Path | None = None) -> Path:
     """
     Returns the absolute path to git hooks dir.
 
+    Without git_dir_path, the hooks dir is in the common git dir, which
+    git runs hooks from in every worktree. In a linked worktree, the git dir
+    from get_git_directory_path is the worktree's own .git/worktrees/<name>
+    dir, which git never runs hooks from.
+
     Args:
-        git_dir_path: Path to .git dir.
+        git_dir_path: Path to .git dir. If given, its hooks subdir is
+            returned as is.
 
     Returns:
         Absolute path to git hooks dir.
     """
 
-    if git_dir_path is None:
-        git_dir_path = get_git_directory_path()
-    return git_dir_path / "hooks"
+    if git_dir_path is not None:
+        return git_dir_path / "hooks"
+
+    pwd = Path.cwd()
+    # git prints this path relative to the current dir, or absolute
+    common_dir = exec_git("-C", str(pwd), "rev-parse", "--git-common-dir")
+    return (pwd / common_dir.rstrip("\n")).resolve() / "hooks"
 
 
 def is_project_root(path: Path) -> bool:
