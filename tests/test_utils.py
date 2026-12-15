@@ -68,6 +68,39 @@ class GitHookDirPathTestCase(unittest.TestCase):
             git_hook_dir_path = get_git_hook_directory_path()
             self.assertEqual(git_hook_dir_path, git_dir_path / "hooks")
 
+    def test_in_linked_worktree(self):
+        # git runs hooks from the common git dir, not from the worktree's
+        # own .git/worktrees/<name> dir
+        with tempdir() as temp_path:
+            main_path = temp_path / "main"
+            worktree_path = temp_path / "worktree"
+            exec_git("init", str(main_path))
+            exec_git(
+                "-C",
+                str(main_path),
+                "-c",
+                "user.name=autohooks",
+                "-c",
+                "user.email=autohooks@example.com",
+                "commit",
+                "--allow-empty",
+                "-m",
+                "init",
+            )
+            exec_git(
+                "-C", str(main_path), "worktree", "add", str(worktree_path)
+            )
+            (worktree_path / "foo").mkdir()
+
+            for cwd in (worktree_path, worktree_path / "foo"):
+                with self.subTest(cwd=cwd):
+                    os.chdir(str(cwd))
+
+                    self.assertEqual(
+                        get_git_hook_directory_path(),
+                        (main_path / ".git" / "hooks").resolve(),
+                    )
+
 
 class IsProjectRootTestCase(unittest.TestCase):
     def setUp(self):
